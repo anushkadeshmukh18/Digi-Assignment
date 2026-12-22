@@ -7,7 +7,6 @@
   --ink: #263238;
   --muted: #6a777a;
   --line: #dce3e1;
-  --accent: #26776c;
   --sidebar: #253b3e;
 }
 
@@ -19,20 +18,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 
 .app-shell { min-height: 100vh; }
 .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 10; display: flex; flex-direction: column; width: 225px; padding: 24px 15px; background: var(--sidebar); color: #fff; }
-.brand { display: flex; align-items: center; gap: 11px; padding: 2px 8px 24px; border-bottom: 1px solid #ffffff20; }
-.brand-mark { display: grid; place-items: center; width: 34px; height: 34px; color: var(--sidebar); background: #f0f3f1; border-radius: 5px; font-size: 18px; font-weight: 700; }
-.brand-copy { display: grid; gap: 2px; }
-.brand h1 { margin: 0; color: #fff; font-size: 15px; font-weight: 700; }
-.brand small { color: #bbc8c5; font-size: 10px; }
 .nav-label { margin: 24px 10px 8px; color: #9fb1ad; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; }
 .nav-tabs { display: flex; flex-direction: column; gap: 4px; }
 .nav-tabs button { width: 100%; padding: 10px 11px; color: #d0dad7; background: transparent; border: 0; border-radius: 4px; text-align: left; font-size: 13px; }
 .nav-tabs button:hover { background: #ffffff12; color: #fff; }
 .nav-tabs button.active { color: #fff; background: #ffffff1c; box-shadow: inset 3px 0 #81b6a8; }
-.sidebar-footer { margin-top: auto; padding: 13px 8px 0; color: #aebdb9; border-top: 1px solid #ffffff20; font-size: 11px; }
 .main-shell { min-height: 100vh; margin-left: 225px; }
-.topbar { display: flex; justify-content: space-between; align-items: center; min-height: 48px; padding: 0 32px; background: #fff; border-bottom: 1px solid var(--line); color: #546266; font-size: 12px; }
-.topbar-app-name { color: #899493; }
 .container { max-width: 1260px; margin: 0 auto; padding: 30px 32px 54px; }
 .page-heading { margin-bottom: 22px; }
 .eyebrow { margin: 0 0 6px; color: #6a777a; font-size: 11px; }
@@ -96,19 +87,15 @@ tbody tr:last-child td { border-bottom: 0; }
 
 @media (max-width: 850px) {
   .sidebar { position: relative; width: 100%; padding: 11px 14px 0; }
-  .brand { padding: 1px 4px 10px; border: 0; }
-  .brand-mark { width: 30px; height: 30px; }
-  .nav-label, .sidebar-footer { display: none; }
+  .nav-label { display: none; }
   .nav-tabs { flex-direction: row; gap: 3px; overflow-x: auto; margin: 0 -14px; padding: 0 10px; }
   .nav-tabs button { width: auto; flex: 0 0 auto; padding: 10px; white-space: nowrap; }
   .nav-tabs button.active { box-shadow: inset 0 -3px #81b6a8; }
   .main-shell { margin-left: 0; }
-  .topbar { min-height: 40px; padding: 0 20px; }
   .container { padding: 23px 20px 40px; }
 }
 @media (max-width: 600px) {
   .container { padding: 20px 13px 32px; }
-  .topbar-app-name { display: none; }
   .page-heading h2 { font-size: 22px; }
   .page-heading p:not(.eyebrow) { font-size: 12px; }
   .card { padding: 14px; margin-bottom: 12px; }

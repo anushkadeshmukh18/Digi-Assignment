@@ -7,6 +7,7 @@ const ORDER_PAGE_SIZE = 10;
 export default function OrderManagement() {
   const [orders, setOrders] = useState([]);
   const [orderPage, setOrderPage] = useState(1);
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState('');
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -28,10 +29,13 @@ export default function OrderManagement() {
     amount: '',
     paymentDate: new Date().toISOString().slice(0, 10),
   });
-  const orderPageCount = Math.max(1, Math.ceil(orders.length / ORDER_PAGE_SIZE));
-  const visibleOrders = orders.slice((orderPage - 1) * ORDER_PAGE_SIZE, orderPage * ORDER_PAGE_SIZE);
-  const firstOrderOnPage = orders.length === 0 ? 0 : (orderPage - 1) * ORDER_PAGE_SIZE + 1;
-  const lastOrderOnPage = Math.min(orderPage * ORDER_PAGE_SIZE, orders.length);
+  const filteredOrders = paymentStatusFilter
+    ? orders.filter((order) => order.paymentStatus === paymentStatusFilter)
+    : orders;
+  const orderPageCount = Math.max(1, Math.ceil(filteredOrders.length / ORDER_PAGE_SIZE));
+  const visibleOrders = filteredOrders.slice((orderPage - 1) * ORDER_PAGE_SIZE, orderPage * ORDER_PAGE_SIZE);
+  const firstOrderOnPage = filteredOrders.length === 0 ? 0 : (orderPage - 1) * ORDER_PAGE_SIZE + 1;
+  const lastOrderOnPage = Math.min(orderPage * ORDER_PAGE_SIZE, filteredOrders.length);
 
   const loadData = async () => {
     setLoading(true);
@@ -300,14 +304,31 @@ export default function OrderManagement() {
       <div className="card">
         <div className="toolbar">
           <h2 style={{ marginBottom: 0, fontSize: '1.05rem' }}>Order History</h2>
-          <span style={{ fontSize: '0.85rem', color: '#64748b' }}>
-            Total: {orders.length} {orders.length === 1 ? 'order' : 'orders'}
-          </span>
+          <div className="filters">
+            <select
+              aria-label="Filter orders by payment status"
+              value={paymentStatusFilter}
+              onChange={(e) => {
+                setPaymentStatusFilter(e.target.value);
+                setOrderPage(1);
+              }}
+            >
+              <option value="">All payment statuses</option>
+              <option value="Paid">Paid</option>
+              <option value="Unpaid">Unpaid</option>
+              <option value="Partially Paid">Partially Paid</option>
+            </select>
+            <span style={{ fontSize: '0.85rem', color: '#64748b' }}>
+              {filteredOrders.length} of {orders.length} orders
+            </span>
+          </div>
         </div>
         {loading ? (
           <p>Loading orders...</p>
         ) : orders.length === 0 ? (
           <p>No orders found.</p>
+        ) : filteredOrders.length === 0 ? (
+          <p>No orders match this payment status.</p>
         ) : (
           <>
             <div className="table-wrap">
@@ -351,7 +372,7 @@ export default function OrderManagement() {
               </table>
             </div>
             <div className="pagination">
-              <span>Showing {firstOrderOnPage}–{lastOrderOnPage} of {orders.length} orders</span>
+              <span>Showing {firstOrderOnPage}–{lastOrderOnPage} of {filteredOrders.length} orders</span>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"

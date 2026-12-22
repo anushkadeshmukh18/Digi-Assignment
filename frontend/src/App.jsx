@@ -7,17 +7,14 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('customers');
   const pages = {
     customers: {
-      section: 'Customers',
       title: 'Customers',
       description: 'Add, find, and update customer records.',
     },
     orders: {
-      section: 'Orders & payments',
       title: 'Orders & payments',
       description: 'Create orders and record customer payments.',
     },
     reports: {
-      section: 'Reports & analytics',
       title: 'Reports & analytics',
       description: 'View monthly sales, collections, and outstanding balances.',
     },
@@ -54,11 +51,9 @@ export default function App() {
             Reports
           </button>
         </nav>
-
       </aside>
 
       <div className="main-shell">
-
         <main className="container">
           <header className="page-heading">
             <div className="page-heading-copy">
