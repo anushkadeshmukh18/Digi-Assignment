@@ -4,7 +4,7 @@ Full-stack MERN application built with **React (Vite)**, **Node.js + Express**, 
 
 ## Features
 1. **Customer Management**: Create, update, delete, search (name/email/mobile), filter by status, server-side pagination, duplicate email/mobile prevention, and deletion protection for customers with existing orders.
-2. **Order & Payment Management**: Create/edit/delete eligible orders with multiple line items, server-side calculation (subtotal, discount, GST, grand total with 2-decimal rounding), partial/full payment recording with atomic updates to prevent race-condition overpayments, duplicate transaction reference checks, and payment history tracking.
+2. **Order & Payment Management**: Create/edit/delete eligible orders with multiple line items, server-side calculation (subtotal, discount, GST, grand total with 2-decimal rounding), partial/full payment recording with atomic balance updates to prevent race-condition overpayments, duplicate transaction reference checks, and payment history tracking. Replica-set MongoDB uses a transaction for the order and payment writes; standalone MongoDB uses an atomic order update with rollback if the payment insert fails. Use a replica set for full multi-document transaction guarantees.
 3. **Reports & Analytics**: Real-time MongoDB aggregations for KPIs (total customers, orders, sales, payments received, outstanding), monthly sales vs collections chart, customer-wise outstanding report, date range filtering, and CSV export.
 
 ## Prerequisites

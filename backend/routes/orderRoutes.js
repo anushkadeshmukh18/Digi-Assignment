@@ -58,6 +58,92 @@ function calculateOrderTotals(items, discountPercent = 0, gstPercent = 18) {
   };
 }
 
+function isReplicaSetRequiredError(err) {
+  return err.code === 20 || /Transaction numbers are only allowed on a replica set member or mongos/i.test(err.message || '');
+}
+
+async function recordPaymentWithoutTransaction({ orderId, ref, payAmount, parsedDate }) {
+  const existingPayment = await Payment.findOne({ transactionRef: ref });
+  if (existingPayment) {
+    const err = new Error('Duplicate transaction reference');
+    err.statusCode = 409;
+    throw err;
+  }
+
+  const updatedOrder = await Order.findOneAndUpdate(
+    {
+      _id: orderId,
+      outstandingAmount: { $gte: payAmount },
+    },
+    [
+      {
+        $set: {
+          amountPaid: { $round: [{ $add: ['$amountPaid', payAmount] }, 2] },
+          outstandingAmount: { $round: [{ $subtract: ['$outstandingAmount', payAmount] }, 2] },
+        },
+      },
+      {
+        $set: {
+          paymentStatus: {
+            $cond: [{ $lte: ['$outstandingAmount', 0] }, 'Paid', 'Partially Paid'],
+          },
+        },
+      },
+    ],
+    { new: true, updatePipeline: true }
+  );
+
+  if (!updatedOrder) {
+    const orderCheck = await Order.findById(orderId);
+    if (!orderCheck) {
+      const err = new Error('Order not found');
+      err.statusCode = 404;
+      throw err;
+    }
+    const err = new Error(`Overpayment rejected. Outstanding balance is ₹${orderCheck.outstandingAmount}`);
+    err.statusCode = 400;
+    throw err;
+  }
+
+  try {
+    const payment = await Payment.create({
+      order: updatedOrder._id,
+      customer: updatedOrder.customer,
+      transactionRef: ref,
+      amount: payAmount,
+      paymentDate: parsedDate,
+    });
+    return { order: updatedOrder, payment };
+  } catch (err) {
+    // The order update is atomic. If the separate payment insert fails (for
+    // example, a duplicate reference raced this request), undo that update.
+    try {
+      await Order.updateOne(
+        { _id: orderId, amountPaid: { $gte: payAmount } },
+        [
+          {
+            $set: {
+              amountPaid: { $round: [{ $subtract: ['$amountPaid', payAmount] }, 2] },
+              outstandingAmount: { $round: [{ $add: ['$outstandingAmount', payAmount] }, 2] },
+            },
+          },
+          {
+            $set: {
+              paymentStatus: {
+                $cond: [{ $gt: ['$amountPaid', 0] }, 'Partially Paid', 'Unpaid'],
+              },
+            },
+          },
+        ],
+        { updatePipeline: true }
+      );
+    } catch (rollbackError) {
+      err.rollbackError = rollbackError;
+    }
+    throw err;
+  }
+}
+
 router.get('/', async (req, res) => {
   try {
     const orders = await Order.find()
@@ -167,7 +253,7 @@ router.put('/:id', async (req, res) => {
           },
         },
       ],
-      { new: true }
+      { new: true, updatePipeline: true }
     ).populate('customer', 'customerId fullName email mobile');
 
     if (!updatedOrder) {
@@ -235,6 +321,7 @@ router.post('/:id/payments', async (req, res) => {
 
   const session = await mongoose.startSession();
   let result;
+  let transactionError;
 
   try {
     await session.withTransaction(async () => {
@@ -269,7 +356,7 @@ router.post('/:id/payments', async (req, res) => {
             },
           },
         ],
-        { new: true, session }
+        { new: true, session, updatePipeline: true }
       );
 
       if (!updatedOrder) {
@@ -301,16 +388,41 @@ router.post('/:id/payments', async (req, res) => {
 
       result = { order: updatedOrder, payment };
     });
-
-    res.status(201).json(result);
   } catch (err) {
-    if (err.code === 11000) {
-      return res.status(409).json({ message: 'Duplicate transaction reference' });
-    }
-    res.status(err.statusCode || 400).json({ message: err.message });
+    transactionError = err;
   } finally {
     await session.endSession();
   }
+
+  if (transactionError && isReplicaSetRequiredError(transactionError)) {
+    try {
+      result = await recordPaymentWithoutTransaction({
+        orderId: req.params.id,
+        ref,
+        payAmount,
+        parsedDate,
+      });
+      return res.status(201).json(result);
+    } catch (err) {
+      if (err.code === 11000) {
+        return res.status(409).json({ message: 'Duplicate transaction reference' });
+      }
+      return res.status(err.statusCode || 400).json({
+        message: err.rollbackError
+          ? 'Payment could not be saved and the order balance could not be rolled back. Check the database before retrying.'
+          : err.message,
+      });
+    }
+  }
+
+  if (transactionError) {
+    if (transactionError.code === 11000) {
+      return res.status(409).json({ message: 'Duplicate transaction reference' });
+    }
+    return res.status(transactionError.statusCode || 400).json({ message: transactionError.message });
+  }
+
+  return res.status(201).json(result);
 });
 
 module.exports = router;

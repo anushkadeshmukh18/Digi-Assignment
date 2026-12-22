@@ -2,9 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../api';
 
 const blankItem = { productName: '', quantity: 1, unitPrice: 0 };
+const ORDER_PAGE_SIZE = 10;
 
 export default function OrderManagement() {
   const [orders, setOrders] = useState([]);
+  const [orderPage, setOrderPage] = useState(1);
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -20,11 +22,16 @@ export default function OrderManagement() {
   // Payment modal state
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [paymentHistory, setPaymentHistory] = useState([]);
+  const [savingPayment, setSavingPayment] = useState(false);
   const [payForm, setPayForm] = useState({
     transactionRef: '',
     amount: '',
     paymentDate: new Date().toISOString().slice(0, 10),
   });
+  const orderPageCount = Math.max(1, Math.ceil(orders.length / ORDER_PAGE_SIZE));
+  const visibleOrders = orders.slice((orderPage - 1) * ORDER_PAGE_SIZE, orderPage * ORDER_PAGE_SIZE);
+  const firstOrderOnPage = orders.length === 0 ? 0 : (orderPage - 1) * ORDER_PAGE_SIZE + 1;
+  const lastOrderOnPage = Math.min(orderPage * ORDER_PAGE_SIZE, orders.length);
 
   const loadData = async () => {
     setLoading(true);
@@ -34,6 +41,7 @@ export default function OrderManagement() {
         api.get('/customers', { params: { limit: 100 } }),
       ]);
       setOrders(ordRes.data);
+      setOrderPage(1);
       setCustomers(custRes.data.data);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load orders');
@@ -146,6 +154,8 @@ export default function OrderManagement() {
 
   const handleRecordPayment = async (e) => {
     e.preventDefault();
+    if (savingPayment) return;
+    setSavingPayment(true);
     setError('');
     setMessage('');
     try {
@@ -159,6 +169,8 @@ export default function OrderManagement() {
       loadData();
     } catch (err) {
       setError(err.response?.data?.message || 'Payment failed');
+    } finally {
+      setSavingPayment(false);
     }
   };
 
@@ -286,52 +298,79 @@ export default function OrderManagement() {
       </div>
 
       <div className="card">
-        <h2 style={{ marginBottom: '0.85rem', fontSize: '1.05rem' }}>Order History</h2>
+        <div className="toolbar">
+          <h2 style={{ marginBottom: 0, fontSize: '1.05rem' }}>Order History</h2>
+          <span style={{ fontSize: '0.85rem', color: '#64748b' }}>
+            Total: {orders.length} {orders.length === 1 ? 'order' : 'orders'}
+          </span>
+        </div>
         {loading ? (
           <p>Loading orders...</p>
         ) : orders.length === 0 ? (
           <p>No orders found.</p>
         ) : (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Order Ref</th>
-                  <th>Customer</th>
-                  <th>Grand Total</th>
-                  <th>Paid</th>
-                  <th>Outstanding</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {orders.map((ord) => (
-                  <tr key={ord._id}>
-                    <td>{ord.orderRef}</td>
-                    <td>{ord.customer?.fullName || 'N/A'}</td>
-                    <td>₹{ord.grandTotal.toFixed(2)}</td>
-                    <td>₹{ord.amountPaid.toFixed(2)}</td>
-                    <td>₹{ord.outstandingAmount.toFixed(2)}</td>
-                    <td><span className={statusBadge(ord.paymentStatus)}>{ord.paymentStatus}</span></td>
-                    <td>
-                      <div className="actions">
-                        <button className="btn btn-success btn-sm" onClick={() => openPaymentModal(ord._id)}>
-                          Payments
-                        </button>
-                        <button className="btn btn-secondary btn-sm" onClick={() => handleEditOrder(ord)}>
-                          Edit
-                        </button>
-                        <button className="btn btn-danger btn-sm" onClick={() => handleDeleteOrder(ord._id)}>
-                          Delete
-                        </button>
-                      </div>
-                    </td>
+          <>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Order Ref</th>
+                    <th>Customer</th>
+                    <th>Grand Total</th>
+                    <th>Paid</th>
+                    <th>Outstanding</th>
+                    <th>Status</th>
+                    <th>Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {visibleOrders.map((ord) => (
+                    <tr key={ord._id}>
+                      <td>{ord.orderRef}</td>
+                      <td>{ord.customer?.fullName || 'N/A'}</td>
+                      <td>₹{ord.grandTotal.toFixed(2)}</td>
+                      <td>₹{ord.amountPaid.toFixed(2)}</td>
+                      <td>₹{ord.outstandingAmount.toFixed(2)}</td>
+                      <td><span className={statusBadge(ord.paymentStatus)}>{ord.paymentStatus}</span></td>
+                      <td>
+                        <div className="actions">
+                          <button className="btn btn-success btn-sm" onClick={() => openPaymentModal(ord._id)}>
+                            Payments
+                          </button>
+                          <button className="btn btn-secondary btn-sm" onClick={() => handleEditOrder(ord)}>
+                            Edit
+                          </button>
+                          <button className="btn btn-danger btn-sm" onClick={() => handleDeleteOrder(ord._id)}>
+                            Delete
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="pagination">
+              <span>Showing {firstOrderOnPage}–{lastOrderOnPage} of {orders.length} orders</span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={orderPage <= 1}
+                onClick={() => setOrderPage((page) => Math.max(1, page - 1))}
+              >
+                Previous
+              </button>
+              <span>Page {orderPage} of {orderPageCount}</span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={orderPage >= orderPageCount}
+                onClick={() => setOrderPage((page) => Math.min(orderPageCount, page + 1))}
+              >
+                Next
+              </button>
+            </div>
+          </>
         )}
       </div>
 
@@ -381,7 +420,9 @@ export default function OrderManagement() {
                     />
                   </div>
                 </div>
-                <button type="submit" className="btn btn-success">Record Payment</button>
+                <button type="submit" className="btn btn-success" disabled={savingPayment}>
+                  {savingPayment ? 'Recording...' : 'Record Payment'}
+                </button>
               </form>
             )}
 
